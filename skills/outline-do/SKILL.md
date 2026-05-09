@@ -232,22 +232,30 @@ Update `deployment.md`: `Assigned to DO project` → `[x]`
 
 Mark `SSH connectivity verified` as `[/]` in `deployment.md`.
 
-Retry every 10 seconds for up to 2 minutes:
+Fetch and store the Droplet's host key. Retry every 10 seconds for up to 2 minutes:
 
 ```bash
-ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 \
-    -i <key-path> root@<ip> "echo ok"
+ssh-keyscan -H <ip> >> ~/.ssh/known_hosts
+```
+
+On timeout (ssh-keyscan keeps failing after 2 minutes): update `deployment.md` → `[!]`, append:
+```
+Error: SSH port did not open within 2 minutes.
+Check that port 22 is open: doctl compute firewall list
+Try manually: ssh-keyscan <ip>
+```
+Stop and report to user.
+Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
+
+Then verify connectivity:
+
+```bash
+ssh -o ConnectTimeout=5 -i <key-path> root@<ip> "echo ok"
 ```
 
 On success (output is `ok`): update `deployment.md` → `[x]`
 
-On timeout: update `deployment.md` → `[!]`, append:
-```
-Error: SSH connection timed out after 2 minutes.
-Check that port 22 is open: doctl compute firewall list
-Try manually: ssh root@<ip>
-```
-Stop and report to user.
+On failure: update `deployment.md` → `[!]`, append the SSH error, stop and report.
 Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
 
 ### Step 4: Apply install-started Tag
@@ -270,7 +278,7 @@ Update `deployment.md` → `[x]`
 Mark `Outline installed` as `[/]` in `deployment.md`.
 
 ```bash
-ssh -o StrictHostKeyChecking=no -i <key-path> root@<ip> \
+ssh -i <key-path> root@<ip> \
   "bash <(curl -sSL https://raw.githubusercontent.com/OutlineFoundation/outline-apps/master/server_manager/install_scripts/install_server.sh)" \
   2>&1
 ```

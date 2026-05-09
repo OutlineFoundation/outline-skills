@@ -20,6 +20,12 @@ Tagging is done from the agent's local environment, not from inside the server
 `do_install_server.sh`). The DO-specific script handles tagging internally and
 requires the DO token on the server — both avoided here.
 
+**Installer fetched from `master`:** The installer URL points to the `master`
+branch rather than a pinned tag or commit SHA. This ensures deployments always
+use the latest installer, which typically includes bug fixes. The trade-off is
+that an upstream breaking change would immediately affect new deployments. Pinning
+to a release tag is worth revisiting once the upstream release cadence is stable.
+
 **Local state directory:** `<project>/<droplet-name>/` created before any remote
 operations. Contains:
 - `spec.json` — deployment parameters
@@ -27,6 +33,13 @@ operations. Contains:
 - `management.json` — management credentials (written on success)
 
 Enables recovery from partial failures without re-interviewing.
+
+**SSH host-key pinning via `ssh-keyscan`:** Step 3 runs `ssh-keyscan` to fetch
+and store the Droplet's host key into `~/.ssh/known_hosts` before any SSH
+command runs. This eliminates the MITM window that `StrictHostKeyChecking=no`
+would leave open. The `ssh-keyscan` call itself is unauthenticated, but the
+window for interception is narrow (seconds after provisioning) and requires
+active network interception rather than passive eavesdropping.
 
 **kv: tag compatibility:** Outline Manager discovers servers via `kv:apiUrl` and
 `kv:certSha256` tags. Values are hex-encoded (DO tag character restriction).
