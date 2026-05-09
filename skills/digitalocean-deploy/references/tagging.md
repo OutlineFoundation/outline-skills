@@ -7,13 +7,18 @@ DigitalOcean tags only allow `[A-Za-z0-9:_-]`, so values are hex-encoded.
 
 `kv:<key>:<hex-encoded-value>`
 
+DigitalOcean tag names are limited to 255 characters. A typical `kv:apiUrl` tag
+(~10-char prefix + ~90-char hex URL) is well within this limit.
+
 ## Hex Encoding
 
 ```bash
 # Encode a value to hex
+# -p: plain hex output, -c 255: output as one line (default wraps at 16 bytes)
 echo -n "your-value" | xxd -p -c 255
 
 # Example: encode "true"
+# -p: plain hex output, -c 255: output as one line (default wraps at 16 bytes)
 echo -n "true" | xxd -p -c 255
 # Output: 74727565
 ```
@@ -93,8 +98,8 @@ brackets) into Step 2 of the Outline Manager interface:
 Parse `apiUrl` and `certSha256` with grep and Python's json module:
 
 ```bash
-# Extract the JSON line
-JSON=$(echo "${INSTALLER_OUTPUT}" | grep -o '{"apiUrl":.*}')
+# Extract the JSON line (assumes JSON is on its own line in the output)
+JSON=$(echo "${INSTALLER_OUTPUT}" | grep -o '{"apiUrl":"[^"]*","certSha256":"[^"]*"}')
 
 # Extract fields
 API_URL=$(echo "${JSON}" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['apiUrl'])")
