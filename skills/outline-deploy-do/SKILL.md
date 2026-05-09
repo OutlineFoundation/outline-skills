@@ -184,7 +184,6 @@ Write `deployment.md`:
 - [ ] Spec saved
 - [ ] Droplet created
 - [ ] Droplet IP assigned
-- [ ] Assigned to DO project
 - [ ] SSH connectivity verified
 - [ ] install-started tag applied
 - [ ] Outline installed
@@ -209,6 +208,7 @@ doctl compute droplet create <droplet-name> \
   --enable-ipv6 \
   --enable-agent \
   --tag-name shadowbox \
+  --project-id <project-id> \
   --wait \
   --no-header \
   --format ID
@@ -232,16 +232,6 @@ Stop and report to user.
 Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
 
 Update `deployment.md`: `Droplet IP assigned (<ip>)` → `[x]`
-
-Mark `Assigned to DO project` as `[/]` in `deployment.md`.
-
-Assign to DO project:
-
-```bash
-doctl projects resources assign <project-id> --resource=do:droplet:<droplet-id>
-```
-
-Update `deployment.md`: `Assigned to DO project` → `[x]`
 
 ### Step 3: Verify SSH Connectivity
 
