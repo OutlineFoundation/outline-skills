@@ -1,6 +1,333 @@
 ---
 name: digitalocean-deploy
-description: placeholder
+description: Deploy an Outline VPN server (Shadowsocks-based proxy) to DigitalOcean. Use when the user asks to deploy, set up, install, or provision an Outline VPN or Outline proxy server on DigitalOcean. Guides through a structured interview (doctl auth, region, droplet size, name, SSH key, project, state directory), shows a confirmation summary, then executes the full deployment. Creates a local state directory with spec.json, a live deployment.md checklist, and management.json with the Outline Manager API URL and certificate.
 ---
 
-# placeholder
+# Deploy Outline VPN to DigitalOcean
+
+Deploys an Outline VPN (Shadowsocks) server to a DigitalOcean Droplet. Creates a
+local state directory for tracking and recovery.
+
+## Prerequisites
+
+Check `doctl` is installed:
+
+```bash
+doctl version
+```
+
+If missing: https://docs.digitalocean.com/reference/doctl/how-to/install/
+
+Check authentication:
+
+```bash
+doctl auth list
+```
+
+If no authenticated context, run `doctl auth init` and follow the prompts.
+
+---
+
+## Interview Phase
+
+Ask questions **one at a time** in the order below. Record all answers for the
+confirmation summary. Do not begin execution until the user confirms.
+
+### 1. Region
+
+```bash
+doctl compute region list
+```
+
+Show the list. Recommend based on the user's location or stated audience:
+- US East: `nyc1`, `nyc3`
+- US West: `sfo3`
+- Europe: `ams3`, `lon1`, `fra1`
+- Asia Pacific: `sgp1`, `blr1`, `syd1`
+
+Ask which region to use.
+
+### 2. Droplet Size
+
+Recommend `s-1vcpu-1gb` (1 vCPU, 1 GB RAM — sufficient for most Outline
+deployments). Offer alternatives if user wants more capacity:
+- `s-1vcpu-2gb` — 1 vCPU, 2 GB RAM
+- `s-2vcpu-2gb` — 2 vCPU, 2 GB RAM
+
+Ask which size to use (or accept default).
+
+### 3. Droplet Name
+
+Default: `outline-server`
+
+Ask for a name or accept the default.
+
+### 4. SSH Key
+
+```bash
+doctl compute ssh-key list
+```
+
+If keys exist, show them and ask which to use (reference by fingerprint).
+
+If no keys exist, offer to generate and upload one:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/outline_do -N ""
+doctl compute ssh-key import outline-key --public-key-file ~/.ssh/outline_do.pub
+```
+
+Record the selected key's fingerprint.
+
+### 5. DigitalOcean Project
+
+```bash
+doctl projects list
+```
+
+Ask which project to assign the Droplet to. Recommend creating a new project
+to keep things organized:
+
+```bash
+doctl projects create --name Outline --purpose "VPN" --environment Production
+```
+
+Record the project ID (shown in `doctl projects list` output).
+
+### 6. Local State Directory Root
+
+Ask where to create the local state directory. Default: current working directory.
+
+The deployment will create: `<root>/<project-name>/<droplet-name>/`
+
+---
+
+## Confirmation Summary
+
+Show a summary before executing:
+
+```
+Deployment Summary
+==================
+Region:        <region>
+Size:          <size>
+Image:         ubuntu-22-04-x64
+Droplet name:  <droplet-name>
+SSH key:       <key-name> (<fingerprint>)
+DO Project:    <project-name> (<project-id>)
+State dir:     <root>/<project-name>/<droplet-name>/
+
+Proceed? (yes/no)
+```
+
+Wait for explicit confirmation. Any answer other than `yes` cancels.
+
+---
+
+## Execution Phase
+
+Execute steps in order. After each step, update `deployment.md`:
+- `[/]` — step is in progress (set before starting the step)
+- `[x]` — step completed successfully
+- `[!]` — step failed (append error detail below the checklist)
+
+### Step 1: Create Local State Directory
+
+```bash
+mkdir -p <root>/<project-name>/<droplet-name>
+```
+
+Write `spec.json`:
+
+```json
+{
+  "project": "<project-name>",
+  "droplet_name": "<droplet-name>",
+  "region": "<region>",
+  "size": "<size>",
+  "image": "ubuntu-22-04-x64",
+  "ssh_key_fingerprint": "<fingerprint>",
+  "do_project_id": "<project-id>",
+  "created_at": "<ISO 8601 timestamp>"
+}
+```
+
+Write `deployment.md`:
+
+```markdown
+# Outline Deployment: <project-name>/<droplet-name>
+
+## Spec
+- Region: <region>
+- Size: <size>
+- SSH Key: <key-name> (<fingerprint>)
+- Started: <ISO timestamp>
+
+## Checklist
+- [ ] Spec saved
+- [ ] Droplet created
+- [ ] Droplet IP assigned
+- [ ] SSH connectivity verified
+- [ ] install-started tag applied
+- [ ] Outline installed
+- [ ] Outline running
+- [ ] apiUrl and certSha256 tags applied
+- [ ] Management info saved
+```
+
+Mark `Spec saved` as `[x]` in `deployment.md`.
+
+### Step 2: Create Droplet
+
+Mark `Droplet created` as `[/]` in `deployment.md`.
+
+```bash
+doctl compute droplet create <droplet-name> \
+  --region <region> \
+  --size <size> \
+  --image ubuntu-22-04-x64 \
+  --ssh-keys <fingerprint> \
+  --wait \
+  --no-header \
+  --format ID
+```
+
+Record the Droplet ID from output. Update `deployment.md`:
+- `Droplet created (ID: <id>)` → `[x]`
+
+Mark `Droplet IP assigned` as `[/]`. Poll every 5 seconds until a public IP is
+returned (may take 30-60 seconds after `--wait` returns):
+
+```bash
+doctl compute droplet get <droplet-id> --format PublicIPv4 --no-header
+```
+
+Update `deployment.md`: `Droplet IP assigned (<ip>)` → `[x]`
+
+Assign to DO project:
+
+```bash
+doctl projects resources assign <project-id> --resource=do:droplet:<droplet-id>
+```
+
+### Step 3: Verify SSH Connectivity
+
+Mark `SSH connectivity verified` as `[/]` in `deployment.md`.
+
+Retry every 10 seconds for up to 2 minutes:
+
+```bash
+ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 \
+    -i ~/.ssh/outline_do root@<ip> "echo ok"
+```
+
+(If the user selected an existing key, omit `-i` or use the appropriate key path.)
+
+On success (output is `ok`): update `deployment.md` → `[x]`
+
+On timeout: update `deployment.md` → `[!]`, append:
+```
+Error: SSH connection timed out after 2 minutes.
+Check that port 22 is open: doctl compute firewall list
+Try manually: ssh root@<ip>
+```
+Stop and report to user.
+
+### Step 4: Apply install-started Tag
+
+Mark `install-started tag applied` as `[/]` in `deployment.md`.
+
+See `references/tagging.md` for hex encoding and doctl commands.
+
+```bash
+HEX=$(echo -n "true" | xxd -p -c 255)
+TAG="kv:install-started:${HEX}"
+doctl compute tag create "${TAG}"
+doctl compute droplet tag <droplet-id> --tag-name "${TAG}"
+```
+
+Update `deployment.md` → `[x]`
+
+### Step 5: Run Outline Installer
+
+Mark `Outline installed` as `[/]` in `deployment.md`.
+
+```bash
+ssh -o StrictHostKeyChecking=no -i ~/.ssh/outline_do root@<ip> \
+  "bash <(curl -sSL https://raw.githubusercontent.com/OutlineFoundation/outline-apps/master/server_manager/install_scripts/install_server.sh)" \
+  2>&1
+```
+
+Capture the full output. On success the output contains a line like:
+
+```
+{"apiUrl":"https://1.2.3.4:12345/AbCdEfGhIjK","certSha256":"abc123..."}
+```
+
+Parse `apiUrl` and `certSha256` — see `references/tagging.md` for parsing commands.
+
+On non-zero exit: update `deployment.md` → `[!]`, append the last error lines,
+apply `kv:install-error` tag (see `references/tagging.md`), stop and report.
+
+On success: update `deployment.md` → `[x]`
+
+### Step 6: Verify Outline Running
+
+Mark `Outline running` as `[/]` in `deployment.md`.
+
+```bash
+curl -sk --pinnedpubkey "sha256//<certSha256>" "<apiUrl>/access-keys"
+```
+
+Expected: HTTP 200 with JSON body.
+
+On success: update `deployment.md` → `[x]`
+
+On failure: update `deployment.md` → `[!]`, append the curl error, stop and report.
+
+### Step 7: Apply apiUrl and certSha256 Tags
+
+Mark `apiUrl and certSha256 tags applied` as `[/]` in `deployment.md`.
+
+See `references/tagging.md` for full doctl commands for each tag.
+
+Apply `kv:apiUrl` (hex-encode the URL string), then `kv:certSha256` (use the
+value as-is — it is already hex).
+
+Update `deployment.md` → `[x]`
+
+### Step 8: Save Management Info
+
+Mark `Management info saved` as `[/]` in `deployment.md`.
+
+Write `management.json` in the state directory:
+
+```json
+{
+  "api_url": "<apiUrl>",
+  "cert_sha256": "<certSha256>",
+  "droplet_ip": "<ip>",
+  "droplet_id": <id>
+}
+```
+
+Update `deployment.md`: `Management info saved` → `[x]`
+
+### Step 9: Report to User
+
+```
+Deployment complete!
+
+Management API URL : <apiUrl>
+Certificate SHA256 : <certSha256>
+
+To manage this server:
+  1. Open Outline Manager — https://getoutline.org
+  2. Click "Set up Outline anywhere"
+  3. Paste the management API URL when prompted
+
+State directory: <root>/<project-name>/<droplet-name>/
+  spec.json        — deployment parameters
+  deployment.md    — deployment log
+  management.json  — management credentials (keep this safe)
+```
