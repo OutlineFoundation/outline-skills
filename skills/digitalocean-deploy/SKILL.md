@@ -24,7 +24,7 @@ Check authentication:
 doctl auth list
 ```
 
-If no authenticated context, run `doctl auth init` and follow the prompts.
+If the output is empty (no authenticated context), run `doctl auth init` and follow the prompts.
 
 ---
 
@@ -78,6 +78,10 @@ doctl compute ssh-key import outline-key --public-key-file ~/.ssh/outline_do.pub
 ```
 
 Record the selected key's fingerprint.
+Also ask: "What is the local path to this private key?" (e.g. `~/.ssh/id_ed25519`)
+Record as `<key-path>`.
+
+For the new-key generation branch above, `<key-path>` is `~/.ssh/outline_do`.
 
 ### 5. DigitalOcean Project
 
@@ -167,6 +171,7 @@ Write `deployment.md`:
 - [ ] Spec saved
 - [ ] Droplet created
 - [ ] Droplet IP assigned
+- [ ] Assigned to DO project
 - [ ] SSH connectivity verified
 - [ ] install-started tag applied
 - [ ] Outline installed
@@ -195,20 +200,30 @@ doctl compute droplet create <droplet-name> \
 Record the Droplet ID from output. Update `deployment.md`:
 - `Droplet created (ID: <id>)` → `[x]`
 
-Mark `Droplet IP assigned` as `[/]`. Poll every 5 seconds until a public IP is
-returned (may take 30-60 seconds after `--wait` returns):
+Mark `Droplet IP assigned` as `[/]`. Poll every 5 seconds for up to 2 minutes until a non-empty public IP is returned:
 
 ```bash
 doctl compute droplet get <droplet-id> --format PublicIPv4 --no-header
 ```
 
+On timeout (no IP after 2 minutes): update `deployment.md` → `[!]`, append:
+```
+Error: Droplet did not receive a public IP within 2 minutes.
+Check droplet status: doctl compute droplet get <droplet-id>
+```
+Stop and report to user.
+
 Update `deployment.md`: `Droplet IP assigned (<ip>)` → `[x]`
+
+Mark `Assigned to DO project` as `[/]` in `deployment.md`.
 
 Assign to DO project:
 
 ```bash
 doctl projects resources assign <project-id> --resource=do:droplet:<droplet-id>
 ```
+
+Update `deployment.md`: `Assigned to DO project` → `[x]`
 
 ### Step 3: Verify SSH Connectivity
 
@@ -218,10 +233,8 @@ Retry every 10 seconds for up to 2 minutes:
 
 ```bash
 ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 \
-    -i ~/.ssh/outline_do root@<ip> "echo ok"
+    -i <key-path> root@<ip> "echo ok"
 ```
-
-(If the user selected an existing key, omit `-i` or use the appropriate key path.)
 
 On success (output is `ok`): update `deployment.md` → `[x]`
 
@@ -232,6 +245,7 @@ Check that port 22 is open: doctl compute firewall list
 Try manually: ssh root@<ip>
 ```
 Stop and report to user.
+Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
 
 ### Step 4: Apply install-started Tag
 
@@ -253,7 +267,7 @@ Update `deployment.md` → `[x]`
 Mark `Outline installed` as `[/]` in `deployment.md`.
 
 ```bash
-ssh -o StrictHostKeyChecking=no -i ~/.ssh/outline_do root@<ip> \
+ssh -o StrictHostKeyChecking=no -i <key-path> root@<ip> \
   "bash <(curl -sSL https://raw.githubusercontent.com/OutlineFoundation/outline-apps/master/server_manager/install_scripts/install_server.sh)" \
   2>&1
 ```
@@ -268,6 +282,7 @@ Parse `apiUrl` and `certSha256` — see `references/tagging.md` for parsing comm
 
 On non-zero exit: update `deployment.md` → `[!]`, append the last error lines,
 apply `kv:install-error` tag (see `references/tagging.md`), stop and report.
+Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
 
 On success: update `deployment.md` → `[x]`
 
@@ -284,6 +299,7 @@ Expected: HTTP 200 with JSON body.
 On success: update `deployment.md` → `[x]`
 
 On failure: update `deployment.md` → `[!]`, append the curl error, stop and report.
+Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
 
 ### Step 7: Apply apiUrl and certSha256 Tags
 
