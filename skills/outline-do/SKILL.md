@@ -302,7 +302,7 @@ On success: update `deployment.md` → `[x]`
 Mark `Outline running` as `[/]` in `deployment.md`.
 
 ```bash
-curl -sk --pinnedpubkey "sha256//<certSha256>" "<apiUrl>/access-keys"
+curl -sk "<apiUrl>/access-keys"
 ```
 
 Expected: HTTP 200 with JSON body.
