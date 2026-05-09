@@ -208,6 +208,7 @@ doctl compute droplet create <droplet-name> \
   --ssh-keys <fingerprint> \
   --enable-ipv6 \
   --enable-agent \
+  --tag-name shadowbox \
   --wait \
   --no-header \
   --format ID
