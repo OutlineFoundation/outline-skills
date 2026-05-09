@@ -1,4 +1,4 @@
-# Design: digitalocean-deploy
+# Design: outline-do
 
 ## Purpose
 
