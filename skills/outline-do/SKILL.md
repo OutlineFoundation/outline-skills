@@ -30,7 +30,9 @@ If this fails (no authenticated context or expired token), run `doctl auth init`
 
 ## Interview Phase
 
-Ask questions **one at a time** in the order below. Record all answers for the
+Ask questions **one at a time** in the order below. Use `AskUserQuestion` with
+selectable options wherever a fixed list is available; always include "Other" as
+an option so the user can type a custom value. Record all answers for the
 confirmation summary. Do not begin execution until the user confirms.
 
 ### 1. Region
@@ -39,28 +41,34 @@ confirmation summary. Do not begin execution until the user confirms.
 doctl compute region list
 ```
 
-Show the list. Recommend based on the user's location or stated audience:
+Build an `AskUserQuestion` with one option per available region, labelled
+`<slug> — <name>`. Recommend based on the user's location or stated audience:
 - US East: `nyc1`, `nyc3`
 - US West: `sfo3`
 - Europe: `ams3`, `lon1`, `fra1`
 - Asia Pacific: `sgp1`, `blr1`, `syd1`
 
-Ask which region to use.
+Mark the most appropriate recommendation as the first option. Include "Other"
+for an unlisted slug.
 
 ### 2. Droplet Size
 
-Recommend `s-1vcpu-1gb` (1 vCPU, 1 GB RAM — sufficient for most Outline
-deployments). Offer alternatives if user wants more capacity:
-- `s-1vcpu-2gb` — 1 vCPU, 2 GB RAM
-- `s-2vcpu-2gb` — 2 vCPU, 2 GB RAM
+```bash
+doctl compute size list --format Slug,VCPUs,Memory,PriceMonthly --no-header
+```
 
-Ask which size to use (or accept default).
+Build an `AskUserQuestion` with at least these options (prices from command output):
+- `s-1vcpu-1gb` — 1 vCPU, 1 GB RAM, $6/mo (Recommended)
+- `s-1vcpu-2gb` — 1 vCPU, 2 GB RAM, $12/mo
+- `s-2vcpu-2gb` — 2 vCPU, 2 GB RAM, $18/mo
+
+Include "Other" for a custom size slug.
 
 ### 3. Droplet Name
 
-Default: `outline-server`
-
-Ask for a name or accept the default.
+Ask with `AskUserQuestion`:
+- `outline-server-<region>` (Recommended default)
+- Other (custom name)
 
 ### 4. SSH Key
 
@@ -68,9 +76,9 @@ Ask for a name or accept the default.
 doctl compute ssh-key list
 ```
 
-If keys exist, show them and ask which to use (reference by fingerprint).
-
-If no keys exist, offer to generate and upload one:
+If keys exist, build an `AskUserQuestion` with one option per key, labelled
+`<name> (<fingerprint>)`. Include "Other" to enter a fingerprint manually, and
+an option to generate a new key:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/outline_do -N ""
@@ -89,8 +97,9 @@ For the new-key generation branch above, `<key-path>` is `~/.ssh/outline_do`.
 doctl projects list
 ```
 
-Ask which project to assign the Droplet to. Recommend creating a new project
-to keep things organized:
+Build an `AskUserQuestion` with one option per existing project, labelled
+`<name>`. Include an option "Create new 'Outline' project" and "Other" for a
+custom project name. If "Create new" is selected:
 
 ```bash
 doctl projects create --name Outline --purpose "VPN" --environment Production
@@ -100,7 +109,9 @@ Record the project name and project ID (both shown in `doctl projects list` outp
 
 ### 6. Local State Directory Root
 
-Ask where to create the local state directory. Default: current working directory.
+Ask with `AskUserQuestion`:
+- Current working directory (Recommended)
+- Other (custom path)
 
 The deployment will create: `<root>/<project-name>/<droplet-name>/`
 
@@ -177,6 +188,7 @@ Write `deployment.md`:
 - [ ] SSH connectivity verified
 - [ ] install-started tag applied
 - [ ] Outline installed
+- [ ] Metrics agent installed
 - [ ] Outline running
 - [ ] apiUrl and certSha256 tags applied
 - [ ] Management info saved
@@ -194,6 +206,8 @@ doctl compute droplet create <droplet-name> \
   --size <size> \
   --image ubuntu-22-04-x64 \
   --ssh-keys <fingerprint> \
+  --enable-ipv6 \
+  --enable-agent \
   --wait \
   --no-header \
   --format ID
@@ -305,7 +319,21 @@ Note: The Droplet is still running and billing has started. To destroy it: `doct
 
 On success: update `deployment.md` → `[x]`
 
-### Step 6: Verify Outline Running
+### Step 6: Install Metrics Agent
+
+Mark `Metrics agent installed` as `[/]` in `deployment.md`.
+
+```bash
+ssh -i <key-path> root@<ip> \
+  "curl -sSL https://repos.insights.digitalocean.com/install.sh | bash"
+```
+
+On success: update `deployment.md` → `[x]`
+
+On failure: update `deployment.md` → `[!]`, append the error, stop and report.
+Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
+
+### Step 7: Verify Outline Running
 
 Mark `Outline running` as `[/]` in `deployment.md`.
 
@@ -320,7 +348,7 @@ On success: update `deployment.md` → `[x]`
 On failure: update `deployment.md` → `[!]`, append the curl error, stop and report.
 Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
 
-### Step 7: Apply apiUrl and certSha256 Tags
+### Step 8: Apply apiUrl and certSha256 Tags
 
 Mark `apiUrl and certSha256 tags applied` as `[/]` in `deployment.md`.
 
@@ -343,7 +371,7 @@ doctl compute droplet tag <droplet-id> --tag-name "${TAG}"
 
 Update `deployment.md` → `[x]`
 
-### Step 8: Save Management Info
+### Step 9: Save Management Info
 
 Mark `Management info saved` as `[/]` in `deployment.md`.
 
