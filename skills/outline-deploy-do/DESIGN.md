@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Guided deployment of an Outline VPN server (Shadowsocks-based) to a DigitalOcean
+Guided deployment of an Outline VPN server to a DigitalOcean
 Droplet. Handles doctl authentication, Droplet provisioning, SSH, Outline
 installation, DO tagging, and management credential storage.
 

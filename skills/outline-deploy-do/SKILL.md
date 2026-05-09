@@ -1,6 +1,6 @@
 ---
 name: outline-deploy-do
-description: Deploy an Outline VPN server (Shadowsocks-based proxy) to DigitalOcean. Use when the user asks to deploy, set up, install, or provision an Outline VPN or Outline proxy server on DigitalOcean. Guides through a structured interview (doctl auth, region, droplet size, name, SSH key, project, state directory), shows a confirmation summary, then executes the full deployment. Creates a local state directory with spec.json, a live deployment.md checklist, and management.json with the Outline Manager API URL and certificate.
+description: Deploy an Outline VPN server to DigitalOcean. Use when the user asks to deploy, set up, install, or provision an Outline VPN or Outline proxy server on DigitalOcean. Guides through a structured interview (doctl auth, region, droplet size, name, SSH key, project, state directory), shows a confirmation summary, then executes the full deployment. Creates a local state directory with spec.json, a live deployment.md checklist, and management.json with the Outline Manager API URL and certificate.
 ---
 
 # Deploy Outline VPN to DigitalOcean
