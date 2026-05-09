@@ -21,10 +21,10 @@ If missing: https://docs.digitalocean.com/reference/doctl/how-to/install/
 Check authentication:
 
 ```bash
-doctl auth list
+doctl account get
 ```
 
-If the output is empty (no authenticated context), run `doctl auth init` and follow the prompts.
+If this fails (no authenticated context or expired token), run `doctl auth init` and follow the prompts.
 
 ---
 
@@ -96,13 +96,15 @@ to keep things organized:
 doctl projects create --name Outline --purpose "VPN" --environment Production
 ```
 
-Record the project ID (shown in `doctl projects list` output).
+Record the project name and project ID (both shown in `doctl projects list` output).
 
 ### 6. Local State Directory Root
 
 Ask where to create the local state directory. Default: current working directory.
 
 The deployment will create: `<root>/<project-name>/<droplet-name>/`
+
+Note: if the project name contains spaces, replace them with hyphens in the path (e.g. "My VPN" → `my-vpn`).
 
 ---
 
@@ -212,6 +214,7 @@ Error: Droplet did not receive a public IP within 2 minutes.
 Check droplet status: doctl compute droplet get <droplet-id>
 ```
 Stop and report to user.
+Note: The Droplet is still running and billing has started. To destroy it: `doctl compute droplet delete <droplet-id>`
 
 Update `deployment.md`: `Droplet IP assigned (<ip>)` → `[x]`
 
@@ -278,7 +281,15 @@ Capture the full output. On success the output contains a line like:
 {"apiUrl":"https://1.2.3.4:12345/AbCdEfGhIjK","certSha256":"abc123..."}
 ```
 
-Parse `apiUrl` and `certSha256` — see `references/tagging.md` for parsing commands.
+Parse `apiUrl` and `certSha256` from the captured output:
+
+```bash
+JSON=$(echo "${INSTALLER_OUTPUT}" | grep -o '{"apiUrl":"[^"]*","certSha256":"[^"]*"}')
+API_URL=$(echo "${JSON}" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['apiUrl'])")
+CERT=$(echo "${JSON}" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['certSha256'])")
+```
+
+(When running via SSH tool call, substitute the tool's captured output for `${INSTALLER_OUTPUT}`.)
 
 On non-zero exit: update `deployment.md` → `[!]`, append the last error lines,
 apply `kv:install-error` tag (see `references/tagging.md`), stop and report.
@@ -305,10 +316,22 @@ Note: The Droplet is still running and billing has started. To destroy it: `doct
 
 Mark `apiUrl and certSha256 tags applied` as `[/]` in `deployment.md`.
 
-See `references/tagging.md` for full doctl commands for each tag.
+Apply `kv:apiUrl` (hex-encode the URL string):
 
-Apply `kv:apiUrl` (hex-encode the URL string), then `kv:certSha256` (use the
-value as-is — it is already hex).
+```bash
+HEX=$(echo -n "${API_URL}" | xxd -p -c 255)
+TAG="kv:apiUrl:${HEX}"
+doctl compute tag create "${TAG}"
+doctl compute droplet tag <droplet-id> --tag-name "${TAG}"
+```
+
+Apply `kv:certSha256` (already hex — use as-is, do NOT re-encode):
+
+```bash
+TAG="kv:certSha256:${CERT}"
+doctl compute tag create "${TAG}"
+doctl compute droplet tag <droplet-id> --tag-name "${TAG}"
+```
 
 Update `deployment.md` → `[x]`
 
