@@ -5,20 +5,20 @@
 
 ## Overview
 
-A guided skill that deploys an Outline VPN server (Shadowsocks-based) onto a DigitalOcean Droplet using `doctl`. Claude interviews the user, shows a confirmation summary, then executes the full deployment. Every deployment creates a local state directory that serves as both an audit trail and a recovery artifact.
+A guided skill that deploys an Outline VPN server (Shadowsocks-based) onto a DigitalOcean Droplet using `doctl`. The agent interviews the user, shows a confirmation summary, then executes the full deployment. Every deployment creates a local state directory that serves as both an audit trail and a recovery artifact.
 
 ## Approach: Linear Interview → Execute
 
 Chosen over phase-based (checkpoints between phases) and script-generation approaches.
 
-**Why:** Outline VPN deployments are short (< 5 minutes), the steps are sequential with no branching, and the local state directory (`deployment.md` checklist) provides the recovery story if something fails. Phase checkpoints would add interruptions without meaningful benefit for a process this size. Script generation would reduce Claude's ability to react to runtime errors dynamically.
+**Why:** Outline VPN deployments are short (< 5 minutes), the steps are sequential with no branching, and the local state directory (`deployment.md` checklist) provides the recovery story if something fails. Phase checkpoints would add interruptions without meaningful benefit for a process this size. Script generation would reduce the agent's ability to react to runtime errors dynamically.
 
 ## Skill File Structure
 
 ```
 skills/
 └── digitalocean-deploy/
-    ├── SKILL.md          # Workflow instructions for Claude
+    ├── SKILL.md          # Workflow instructions for the agent
     ├── DESIGN.md         # Design rationale (per repo convention)
     └── references/
         └── tagging.md    # DO kv-tag encoding conventions
@@ -26,7 +26,7 @@ skills/
 
 ## Local State Directory
 
-Created at `<project>/<droplet-name>/` before any remote operations.
+Created at `<root>/<project>/<droplet-name>/` before any remote operations. `<root>` defaults to the current working directory and is asked in the interview phase.
 
 ```
 <project>/<droplet-name>/
@@ -65,13 +65,14 @@ Created at `<project>/<droplet-name>/` before any remote operations.
 - [x] Droplet IP assigned (1.2.3.4)
 - [x] SSH connectivity verified
 - [x] install-started tag applied
-- [x] Outline installed
-- [x] Outline running
-- [x] apiUrl and certSha256 tags applied
-- [x] Management info saved
+- [/] Outline installed
+- [ ] Outline running
+- [ ] apiUrl and certSha256 tags applied
+- [ ] Management info saved
 ```
 
-A failed step is marked `[!]` with an error note appended below the checklist.
+Step states: `[x]` done, `[/]` in progress, `[ ]` pending, `[!]` failed.
+A failed step has an error note appended below the checklist.
 
 **`management.json` schema:**
 ```json
@@ -85,31 +86,36 @@ A failed step is marked `[!]` with an error note appended below the checklist.
 
 ## Interview Phase
 
-Claude asks these questions in order before touching anything:
+The agent asks these questions in order before touching anything:
 
 1. **doctl auth** — verify `doctl auth list`; prompt `doctl auth init` if not authenticated
-2. **Region** — list available regions; recommend based on user's stated geography
-3. **Droplet size** — recommend `s-1vcpu-1gb`; show a few alternatives
+2. **Region** — `doctl compute region list`; recommend based on user's stated geography (e.g. `nyc3` US East, `sfo3` US West, `ams3` Europe, `sgp1` Asia)
+3. **Droplet size** — recommend `s-1vcpu-1gb`; alternatives: `s-1vcpu-2gb`, `s-2vcpu-2gb`
 4. **Droplet name** — default: `outline-server`
-5. **SSH key** — list keys from `doctl compute ssh-key list`; offer to generate and upload if none exist
-6. **DO Project** — list existing projects; recommend creating a new one named `Outline`
+5. **SSH key** — `doctl compute ssh-key list`; offer to generate (`ssh-keygen -t ed25519`) and upload (`doctl compute ssh-key import`) if none exist
+6. **DO Project** — `doctl projects list`; recommend creating a new project named `Outline`
+7. **Local state directory root** — default: current working directory; deployment creates `<root>/<project>/<droplet-name>/`
 
-After all answers, Claude shows a full confirmation summary and waits for go/no-go.
+After all answers, the agent shows a full confirmation summary and waits for go/no-go.
 
 ## Execution Phase
 
 Steps run in order; `deployment.md` is updated after each:
 
 1. Create local directory and write `spec.json`; initialize `deployment.md` with all boxes unchecked
-2. Create Droplet via `doctl compute droplet create`; poll until `active` with IP assigned
-3. Verify SSH connectivity (retry loop, up to ~2 minutes)
+2. Create Droplet via `doctl compute droplet create --wait`; poll `doctl compute droplet get` every 5 seconds until a public IP is returned; assign to DO project via `doctl projects resources assign`
+3. Verify SSH connectivity: `ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 root@<ip> "echo ok"`, retry every 10 seconds for up to 2 minutes
 4. Apply `kv:install-started` tag via `doctl`
-5. Run the generic Outline installer over SSH:
+5. Run the generic Outline installer over SSH (capture stdout):
    ```
    ssh root@<ip> "bash <(curl -sSL https://raw.githubusercontent.com/OutlineFoundation/outline-apps/master/server_manager/install_scripts/install_server.sh)"
    ```
-   Capture stdout, which contains management JSON with `apiUrl` and `certSha256`
-6. Verify Outline is running (curl the management API URL)
+   On success, stdout contains a JSON line of the form:
+   ```
+   {"apiUrl":"https://1.2.3.4:12345/AbCdEfGhIjK","certSha256":"abc123..."}
+   ```
+   Parse with `grep -o '{"apiUrl":.*}'` then `python3 -c "import sys,json; ..."`
+6. Verify Outline is running: `curl -sk --pinnedpubkey "sha256//<certSha256>" "<apiUrl>/access-keys"` → expect HTTP 200
 7. Apply `kv:apiUrl` and `kv:certSha256` tags via `doctl`
 8. Write `management.json`; mark final checklist item done
 9. Report to user: print `apiUrl` and instruct them to paste into Outline Manager
