@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "outline-do": {
+      "source": "/Users/fortuna/code/outline-skills",
+      "sourceType": "local",
+      "computedHash": "cf410a552d89371dfa690edeab4946a83c84e6651266a9531a2900d230da8854"
+    }
+  }
+}
