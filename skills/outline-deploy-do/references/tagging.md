@@ -13,13 +13,11 @@ DigitalOcean tag names are limited to 255 characters. A typical `kv:apiUrl` tag
 ## Hex Encoding
 
 ```bash
-# Encode a value to hex
-# -p: plain hex output, -c 255: output as one line (default wraps at 16 bytes)
-echo -n "your-value" | xxd -p -c 255
+# Encode a value to hex using python3
+python3 -c "import sys; sys.stdout.write(sys.argv[1].encode('utf-8').hex())" "your-value"
 
 # Example: encode "true"
-# -p: plain hex output, -c 255: output as one line (default wraps at 16 bytes)
-echo -n "true" | xxd -p -c 255
+python3 -c "import sys; sys.stdout.write(sys.argv[1].encode('utf-8').hex())" "true"
 # Output: 74727565
 ```
 
@@ -34,53 +32,31 @@ echo -n "true" | xxd -p -c 255
 
 Note: `certSha256` is already a hex string — do NOT re-encode it. Use directly as the tag value.
 
-## Applying Tags with doctl
+## Applying Tags with curl
+
+Tag names containing colons must be percent-encoded in the URL path
+(`kv:key:value` → `kv%3Akey%3Avalue`). Use python3 for the encoding.
 
 ```bash
+# Encode the tag name for use in the URL path
+TAG="kv:<key>:<hex-value>"
+TAG_ENC=$(python3 -c "import urllib.parse, sys; sys.stdout.write(urllib.parse.quote(sys.argv[1], safe=''))" "${TAG}")
+
 # Step 1: create the tag in DO
-doctl compute tag create "kv:<key>:<hex-value>"
+curl -sf -X POST "https://api.digitalocean.com/v2/tags" \
+  -H "Authorization: Bearer ${DIGITALOCEAN_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"${TAG}\"}"
 
 # Step 2: apply the tag to the droplet
-doctl compute droplet tag <droplet-id> --tag-name "kv:<key>:<hex-value>"
+curl -sf -X POST "https://api.digitalocean.com/v2/tags/${TAG_ENC}/resources" \
+  -H "Authorization: Bearer ${DIGITALOCEAN_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"resources\":[{\"resource_id\":\"${DROPLET_ID}\",\"resource_type\":\"droplet\"}]}"
 ```
 
-### Full Example: apply kv:install-started
-
-```bash
-HEX=$(echo -n "true" | xxd -p -c 255)
-TAG="kv:install-started:${HEX}"
-doctl compute tag create "${TAG}"
-doctl compute droplet tag "${DROPLET_ID}" --tag-name "${TAG}"
-```
-
-### Full Example: apply kv:apiUrl
-
-```bash
-API_URL="https://1.2.3.4:12345/AbCdEfGhIjK"
-HEX=$(echo -n "${API_URL}" | xxd -p -c 255)
-TAG="kv:apiUrl:${HEX}"
-doctl compute tag create "${TAG}"
-doctl compute droplet tag "${DROPLET_ID}" --tag-name "${TAG}"
-```
-
-### Full Example: apply kv:certSha256 (no encoding)
-
-```bash
-CERT="abc123def456..."  # already hex from installer output
-TAG="kv:certSha256:${CERT}"
-doctl compute tag create "${TAG}"
-doctl compute droplet tag "${DROPLET_ID}" --tag-name "${TAG}"
-```
-
-### Full Example: apply kv:install-error
-
-```bash
-MSG="INSTALL_SCRIPT_FAILED: 1"
-HEX=$(echo -n "${MSG}" | xxd -p -c 255)
-TAG="kv:install-error:${HEX}"
-doctl compute tag create "${TAG}"
-doctl compute droplet tag "${DROPLET_ID}" --tag-name "${TAG}"
-```
+Note: `deploy.sh` handles all tagging automatically via its `tag_apply`
+function. These commands are documented here for reference and manual recovery.
 
 ## Parsing Installer Output
 
@@ -95,13 +71,10 @@ brackets) into Step 2 of the Outline Manager interface:
 {"apiUrl":"https://1.2.3.4:12345/AbCdEfGhIjK","certSha256":"abc123..."}
 ```
 
-Parse `apiUrl` and `certSha256` with grep and Python's json module:
+Parse `apiUrl` and `certSha256`:
 
 ```bash
-# Extract the JSON line (assumes JSON is on its own line in the output)
 JSON=$(echo "${INSTALLER_OUTPUT}" | grep -o '{"apiUrl":"[^"]*","certSha256":"[^"]*"}')
-
-# Extract fields
-API_URL=$(echo "${JSON}" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['apiUrl'])")
-CERT=$(echo "${JSON}" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['certSha256'])")
+API_URL=$(echo "${JSON}" | python3 -c "import sys, json; print(json.load(sys.stdin)['apiUrl'])")
+CERT=$(echo "${JSON}"    | python3 -c "import sys, json; print(json.load(sys.stdin)['certSha256'])")
 ```

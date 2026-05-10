@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# DigitalOcean API queries for the outline-deploy-do interview phase.
+# Usage: do.sh <subcommand> [args...]
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+# ---------------------------------------------------------------------------
+# Utilities
+# ---------------------------------------------------------------------------
+
+api_get() {
+  curl -sf \
+    -H "Authorization: Bearer ${DIGITALOCEAN_TOKEN}" \
+    "$@"
+}
+
+api_post() {
+  curl -sf \
+    -X POST \
+    -H "Authorization: Bearer ${DIGITALOCEAN_TOKEN}" \
+    -H "Content-Type: application/json" \
+    "$@"
+}
+
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
+
+cmd_store_token() {
+  [[ $# -ge 1 ]] || { echo "Usage: do.sh store-token <token>" >&2; exit 1; }
+  store_token "$1"
+}
+
+cmd_account_info() {
+  api_get "https://api.digitalocean.com/v2/account" \
+    | python3 -c "import sys, json; a=json.load(sys.stdin)['account']; print(a['email'])"
+}
+
+cmd_list_regions() {
+  api_get "https://api.digitalocean.com/v2/regions" \
+    | python3 -c "
+import sys, json
+for r in json.load(sys.stdin)['regions']:
+    if r['available']:
+        print(r['slug'] + '\t' + r['name'])
+"
+}
+
+cmd_list_sizes() {
+  api_get "https://api.digitalocean.com/v2/sizes" \
+    | python3 -c "
+import sys, json
+for s in json.load(sys.stdin)['sizes']:
+    if s['available']:
+        print(s['slug'] + '\t' + str(s['vcpus']) + '\t' + str(s['memory']) + '\t' + str(s['price_monthly']))
+"
+}
+
+cmd_list_keys() {
+  api_get "https://api.digitalocean.com/v2/account/keys" \
+    | python3 -c "
+import sys, json
+for k in json.load(sys.stdin)['ssh_keys']:
+    print(k['name'] + '\t' + k['fingerprint'])
+"
+}
+
+cmd_import_key() {
+  # args: <name> <pubkey-file>
+  # prints: fingerprint
+  [[ $# -ge 2 ]] || { echo "Usage: do.sh import-key <name> <pubkey-file>" >&2; exit 1; }
+  local name=$1 pub
+  pub=$(cat "$2")
+  api_post "https://api.digitalocean.com/v2/account/keys" \
+    -d "$(python3 -c "import json, sys; print(json.dumps({'name': sys.argv[1], 'public_key': sys.argv[2]}))" "${name}" "${pub}")" \
+    | python3 -c "import sys, json; print(json.load(sys.stdin)['ssh_key']['fingerprint'])"
+}
+
+cmd_list_projects() {
+  api_get "https://api.digitalocean.com/v2/projects" \
+    | python3 -c "
+import sys, json
+for p in json.load(sys.stdin)['projects']:
+    print(p['id'] + '\t' + p['name'])
+"
+}
+
+cmd_create_project() {
+  # args: <name>
+  # prints: id <tab> name
+  [[ $# -ge 1 ]] || { echo "Usage: do.sh create-project <name>" >&2; exit 1; }
+  api_post "https://api.digitalocean.com/v2/projects" \
+    -d "$(python3 -c "import json, sys; print(json.dumps({'name': sys.argv[1], 'purpose': 'VPN', 'environment': 'Production'}))" "$1")" \
+    | python3 -c "import sys, json; p=json.load(sys.stdin)['project']; print(p['id'] + '\t' + p['name'])"
+}
+
+usage() {
+  echo "Usage: do.sh <subcommand> [args...]" >&2
+  echo "Subcommands:" >&2
+  echo "  store-token <token>       save token to system keychain or config file" >&2
+  echo "  account-info              verify auth, print account email" >&2
+  echo "  list-regions              print available regions (slug, name)" >&2
+  echo "  list-sizes                print available sizes (slug, vcpus, memory, price)" >&2
+  echo "  list-keys                 print SSH keys (name, fingerprint)" >&2
+  echo "  import-key <name> <file>  import public key, print fingerprint" >&2
+  echo "  list-projects             print projects (id, name)" >&2
+  echo "  create-project <name>     create project, print id and name" >&2
+  exit 1
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+main() {
+  local cmd=${1:-}
+  shift || true
+
+  # store-token handled before get_token() so it works when no token is stored yet.
+  if [[ "${cmd}" == "store-token" ]]; then
+    cmd_store_token "$@"
+    return
+  fi
+
+  DIGITALOCEAN_TOKEN=$(get_token) || exit 1
+
+  case "${cmd}" in
+    account-info)    cmd_account_info    "$@" ;;
+    list-regions)    cmd_list_regions    "$@" ;;
+    list-sizes)      cmd_list_sizes      "$@" ;;
+    list-keys)       cmd_list_keys       "$@" ;;
+    import-key)      cmd_import_key      "$@" ;;
+    list-projects)   cmd_list_projects   "$@" ;;
+    create-project)  cmd_create_project  "$@" ;;
+    *)               usage ;;
+  esac
+}
+
+main "$@"

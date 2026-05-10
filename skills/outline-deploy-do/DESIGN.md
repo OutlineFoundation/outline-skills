@@ -2,19 +2,66 @@
 
 ## Purpose
 
-Guided deployment of an Outline VPN server to a DigitalOcean
-Droplet. Handles doctl authentication, Droplet provisioning, SSH, Outline
-installation, DO tagging, and management credential storage.
+Guided deployment of an Outline VPN server to a DigitalOcean Droplet. Handles
+API authentication, Droplet provisioning, SSH, Outline installation, DO tagging,
+and management credential storage.
 
 ## Key Decisions
 
-**Linear interview → execute:** All config gathered upfront, one confirmation, then
-uninterrupted execution. The local state directory (deployment.md checklist)
-provides recovery without interactive checkpoints.
+**Linear interview → execute:** All config gathered upfront, one confirmation,
+then uninterrupted execution. The local state directory provides recovery without
+interactive checkpoints.
 
-**doctl for all DO operations:** Avoids storing the DO access token on the server.
-Tagging is done from the agent's local environment, not from inside the server
-(contrast: legacy `do_install_server.sh` which requires the token on the server).
+**Two-script architecture:** The skill uses two shell scripts that ship in
+`scripts/`:
+
+- `do.sh` — read-only API queries for the interview phase (list regions, sizes,
+  SSH keys, projects). Called once per question to populate `AskUserQuestion`
+  options.
+- `deploy.sh` — the full deployment, called once after confirmation with all
+  interview answers as arguments. Runs all steps and handles recovery.
+
+This keeps the skill's bash blocks minimal and readable, encapsulates all curl
+pipelines and JSON parsing in versioned scripts, and avoids any binary
+dependency beyond `curl` and `python3`.
+
+**Token stored in system keychain, not env var:** AI agents can't modify their
+own environment mid-session, so `export DIGITALOCEAN_TOKEN=...` doesn't work.
+Instead, `do.sh store-token <token>` writes once to the best available store —
+macOS Keychain, Linux secret-tool, or `~/.config/outline-deploy-do/token` — and
+all subsequent script calls retrieve it via `get_token()` in `lib.sh`. The env
+var is still checked first so CI and explicit overrides continue to work.
+
+The keychain service name is `outline-deploy-do` (matching the skill name) to
+avoid collisions with other tools that may store their own DigitalOcean tokens
+(e.g. doctl uses a separate config file).
+
+**curl-only, no doctl:** All DigitalOcean API calls use `curl` + `python3`.
+This removes the `doctl` binary as a dependency, which simplifies setup in
+environments where installing it is awkward (containers, CI, fresh VMs).
+Authentication is via `DIGITALOCEAN_TOKEN` in the environment.
+
+**state.json for recovery, deployment.md for humans:** `deploy.sh` persists
+runtime state (droplet ID, IP, apiUrl, certSha256) in `state.json`. On re-run,
+it reads this file and skips steps whose output is already recorded. The script
+never parses `deployment.md` — that file is an append-only timestamped log for
+human review only.
+
+The two non-idempotent or slow steps that drive recovery:
+- Step 2 (droplet creation): gated on `state.json.droplet_id` — a second run
+  will not create a second droplet.
+- Step 7 (Outline installer, ~2 min): gated on `state.json.api_url` — skipped
+  if already succeeded.
+
+All other steps (SSH keyscan, SSH verify, metrics agent, tags, management.json)
+are idempotent and always run on re-entry.
+
+**Local state directory:** `<root>/<project-name>/<droplet-name>/` created
+before any remote operations. Contains:
+- `spec.json` — deployment parameters (inputs)
+- `state.json` — runtime state (droplet ID, IP, apiUrl, certSha256)
+- `deployment.md` — append-only timestamped log
+- `management.json` — management credentials (written on success)
 
 **Generic installer, not DO-specific:** Uses `install_server.sh` (not
 `do_install_server.sh`). The DO-specific script handles tagging internally and
@@ -23,30 +70,20 @@ requires the DO token on the server — both avoided here.
 **Installer fetched from `master`:** The installer URL points to the `master`
 branch rather than a pinned tag or commit SHA. This ensures deployments always
 use the latest installer, which typically includes bug fixes. The trade-off is
-that an upstream breaking change would immediately affect new deployments. Pinning
-to a release tag is worth revisiting once the upstream release cadence is stable.
+that an upstream breaking change would immediately affect new deployments.
+Pinning to a release tag is worth revisiting once the upstream release cadence
+is stable.
 
-**Local state directory:** `<project>/<droplet-name>/` created before any remote
-operations. Contains:
-- `spec.json` — deployment parameters
-- `deployment.md` — live checklist (`[ ]` pending, `[/]` in progress, `[x]` done, `[!]` failed)
-- `management.json` — management credentials (written on success)
-
-Enables recovery from partial failures without re-interviewing.
-
-**SSH host-key pinning via `ssh-keyscan`:** Step 3 runs `ssh-keyscan` to fetch
+**SSH host-key pinning via `ssh-keyscan`:** Step 4 runs `ssh-keyscan` to fetch
 and store the Droplet's host key into `~/.ssh/known_hosts` before any SSH
 command runs. This eliminates the MITM window that `StrictHostKeyChecking=no`
-would leave open. The `ssh-keyscan` call itself is unauthenticated, but the
-window for interception is narrow (seconds after provisioning) and requires
-active network interception rather than passive eavesdropping.
+would leave open.
 
 **DigitalOcean tag strategy:** Outline Manager discovers servers by looking for
 Droplets with the `shadowbox` tag. This tag is applied at Droplet creation time
-(via `--tag-name shadowbox`) so the server is immediately visible to the Manager
-even before Outline is installed.
+(via the `tags` field in the create payload) so the server is immediately
+visible to the Manager even before Outline is installed.
 
 Once Outline is installed, the `kv:apiUrl` and `kv:certSha256` tags carry the
-management credentials. Outline Manager reads these to connect to the server's
-management API. Values are hex-encoded due to DO tag character restrictions.
-See `references/tagging.md` for encoding details and doctl commands.
+management credentials. Values are hex-encoded due to DO tag character
+restrictions. See `references/tagging.md` for encoding details.
