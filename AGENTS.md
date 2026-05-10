@@ -1,12 +1,5 @@
 This repository has AI skills that enable people to use Outline, including deploying and managing Outline server, using their AI agents.
 
-Install with:
-
-```
-npx skills add https://github.com/OutlineFoundation/outline-skills
-```
-
-
 ## Skills
 
 | Skill | Description |

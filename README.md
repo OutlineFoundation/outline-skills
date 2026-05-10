@@ -7,3 +7,9 @@ AI skills that enable people to use [Outline](https://www.getoutline.com/), incl
 ```
 npx skills add https://github.com/OutlineFoundation/outline-skills
 ```
+
+## Skills
+
+| Skill | Description |
+|-------|-------------|
+| [outline-deploy-do](skills/outline-deploy-do/SKILL.md) | Deploy an Outline VPN server to DigitalOcean |
