@@ -1,4 +1,4 @@
-# Design: outline-do
+# Design: outline-deploy-do
 
 ## Purpose
 
@@ -41,6 +41,12 @@ would leave open. The `ssh-keyscan` call itself is unauthenticated, but the
 window for interception is narrow (seconds after provisioning) and requires
 active network interception rather than passive eavesdropping.
 
-**kv: tag compatibility:** Outline Manager discovers servers via `kv:apiUrl` and
-`kv:certSha256` tags. Values are hex-encoded (DO tag character restriction).
+**DigitalOcean tag strategy:** Outline Manager discovers servers by looking for
+Droplets with the `shadowbox` tag. This tag is applied at Droplet creation time
+(via `--tag-name shadowbox`) so the server is immediately visible to the Manager
+even before Outline is installed.
+
+Once Outline is installed, the `kv:apiUrl` and `kv:certSha256` tags carry the
+management credentials. Outline Manager reads these to connect to the server's
+management API. Values are hex-encoded due to DO tag character restrictions.
 See `references/tagging.md` for encoding details and doctl commands.

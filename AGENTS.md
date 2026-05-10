@@ -8,7 +8,7 @@ This repository has AI skills that enable people to use Outline, including deplo
 
 ## Conventions
 
-For every skill created, add a DESIGN.md file explaining its design. Update it whenever the skill design changes.
+For every skill created, add a DESIGN.md file explaining its design. Before committing any change to a SKILL.md, read the corresponding DESIGN.md and update it to reflect any changes to how the skill works or why it works that way.
 
 This repository uses AGENTS.md, not CLAUDE.md.
 
