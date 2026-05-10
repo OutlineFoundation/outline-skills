@@ -8,6 +8,11 @@ description: Deploy an Outline VPN server to DigitalOcean. Use when the user ask
 Deploys an Outline VPN server to a DigitalOcean Droplet. Creates a
 local state directory for tracking and recovery.
 
+## Available scripts
+
+- **`scripts/do.sh`** — DigitalOcean API helper.
+- **`scripts/deploy.sh`** — Runs the full Outline deployment.
+
 ## Prerequisites
 
 Check dependencies:
