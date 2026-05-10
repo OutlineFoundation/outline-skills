@@ -6,6 +6,10 @@ This repository has AI skills that enable people to use Outline, including deplo
 |-------|-------------|
 | [outline-deploy-do](skills/outline-deploy-do/SKILL.md) | Deploy an Outline VPN server to DigitalOcean |
 
+## Plugin Packaging
+
+This repository is packaged as a Codex plugin via [.codex-plugin/plugin.json](.codex-plugin/plugin.json). Keep that manifest up to date when skills are added, removed, renamed, or when plugin-level metadata, capabilities, default prompts, or exposed skill behavior changes.
+
 ## Conventions
 
 For every skill created, add a DESIGN.md file explaining its design. Before committing any change to a SKILL.md, read the corresponding DESIGN.md and update it to reflect any changes to how the skill works or why it works that way.
