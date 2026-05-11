@@ -66,15 +66,22 @@ confirmation summary. Do not begin execution until the user confirms.
 scripts/do.sh list-regions
 ```
 
-Build an `AskUserQuestion` with one option per available region, labelled
-`<slug> — <name>`. Recommend based on the user's location or stated audience:
+Build an `AskUserQuestion` asking which region to deploy to. Frame the question
+so the user understands the region should be close to their audience for best
+performance — e.g. "Which region should the server be in? Choose the one
+closest to your audience."
+
+Build options from the command output, labelled `<slug> — <name>`. Recommend
+based on the user's location or stated audience:
 - US East: `nyc1`, `nyc3`
 - US West: `sfo3`
 - Europe: `ams3`, `lon1`, `fra1`
 - Asia Pacific: `sgp1`, `blr1`, `syd1`
 
 Mark the most appropriate recommendation as the first option. Include "Other"
-for an unlisted slug.
+so the user can describe their audience (e.g. "Myanmar", "Central Asia") or
+enter a custom slug. If they describe a location instead of a slug, map it to
+the nearest available region from the `list-regions` output.
 
 ### 2. Droplet Size
 
