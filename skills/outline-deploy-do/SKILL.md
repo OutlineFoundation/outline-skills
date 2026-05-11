@@ -27,21 +27,33 @@ Check that a DigitalOcean token is stored and valid:
 scripts/do.sh account-info
 ```
 
-If this fails, ask the user for their token and store it:
+When the token is stored in macOS Keychain or Linux secret-tool, run
+`scripts/do.sh` outside the Codex sandbox with a narrow approval for this
+helper. These commands need host credential access; do not request broad shell
+or Keychain access.
+
+If this fails because the token is missing, ask the user to store it locally.
+Do not ask the user to paste the token into chat and do not pass it as a command
+argument. The command reads from stdin or a hidden terminal prompt:
 
 ```bash
-scripts/do.sh store-token <token>
+scripts/do.sh store-token
 ```
 
 `store-token` saves to the macOS Keychain, Linux secret-tool (GNOME Keyring),
 or `~/.config/outline-deploy-do/token` — whichever is available. The token only
 needs to be stored once; all subsequent script calls retrieve it automatically.
+On macOS, `store-token` must be run interactively so Keychain's `security`
+command can prompt without receiving the token as a command-line argument.
 
 Tokens are generated at: https://cloud.digitalocean.com/account/api/tokens
 
 ---
 
 ## Interview Phase
+
+Run `scripts/do.sh` commands outside the sandbox when using a Keychain-backed
+token.
 
 Ask questions **one at a time** in the order below. Use `AskUserQuestion` with
 selectable options wherever a fixed list is available; always include "Other" as
@@ -99,8 +111,31 @@ scripts/do.sh import-key outline-key ~/.ssh/outline_do.pub
 ```
 
 Record the selected key's fingerprint.
-Also ask: "What is the local path to this private key?" (e.g. `~/.ssh/id_ed25519`)
-Record as `<key-path>`.
+
+Before asking for the private-key path, list local SSH private-key candidates
+that have matching `.pub` files:
+
+```bash
+if [[ -d "$HOME/.ssh" ]]; then
+  find "$HOME/.ssh" -maxdepth 1 -type f -name '*.pub' -print | while IFS= read -r pub; do
+    private_key=${pub%.pub}
+    [[ -f "${private_key}" ]] || continue
+    md5=$(ssh-keygen -E md5 -lf "${pub}" 2>/dev/null | awk '{print tolower($2)}' | sed 's/^md5://')
+    sha256=$(ssh-keygen -lf "${pub}" 2>/dev/null | awk '{print $2}' | sed 's/^SHA256://')
+    printf '%s\t%s\t%s\n' "${private_key}" "${md5}" "${sha256}"
+  done
+fi
+```
+
+Compare the selected DigitalOcean fingerprint against both fingerprint columns.
+Normalize by lowercasing and stripping any leading `MD5:` or `SHA256:` prefix.
+
+- If exactly one local key matches, record that private-key path as `<key-path>`
+  without asking.
+- If multiple local keys match, ask with `AskUserQuestion`, listing the matching
+  private-key paths first and "Other" for free entry.
+- If no local key matches, ask with `AskUserQuestion`, listing all discovered
+  private-key paths, if any, plus "Other" for free entry.
 
 For the new-key generation branch above, `<key-path>` is `~/.ssh/outline_do`.
 
@@ -156,6 +191,8 @@ Wait for explicit confirmation. Any answer other than `yes` cancels.
 ---
 
 ## Execution Phase
+
+Run `scripts/deploy.sh` outside the sandbox when using a Keychain-backed token.
 
 Run the deployment script with all interview answers:
 

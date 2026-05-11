@@ -29,8 +29,36 @@ api_post() {
 # ---------------------------------------------------------------------------
 
 cmd_store_token() {
-  [[ $# -ge 1 ]] || { echo "Usage: do.sh store-token <token>" >&2; exit 1; }
-  store_token "$1"
+  if [[ $# -ne 0 ]]; then
+    echo "Usage: do.sh store-token" >&2
+    echo "Do not pass the token as a command-line argument; it will be read from stdin or a hidden prompt." >&2
+    exit 1
+  fi
+
+  if [[ -t 0 ]] && command -v security &>/dev/null; then
+    store_token_interactive
+    return
+  fi
+
+  local token
+  if [[ -t 0 ]]; then
+    if [[ ! -r /dev/tty ]]; then
+      echo "Cannot read token: no stdin data and /dev/tty is unavailable." >&2
+      exit 1
+    fi
+    printf "DigitalOcean token: " > /dev/tty
+    IFS= read -r -s token < /dev/tty
+    printf "\n" > /dev/tty
+  else
+    IFS= read -r token || true
+  fi
+
+  if [[ -z "${token}" ]]; then
+    echo "Cannot store an empty DigitalOcean token." >&2
+    exit 1
+  fi
+
+  store_token "${token}"
 }
 
 cmd_account_info() {
@@ -99,7 +127,7 @@ cmd_create_project() {
 usage() {
   echo "Usage: do.sh <subcommand> [args...]" >&2
   echo "Subcommands:" >&2
-  echo "  store-token <token>       save token to system keychain or config file" >&2
+  echo "  store-token               read token from stdin or hidden prompt and save it" >&2
   echo "  account-info              verify auth, print account email" >&2
   echo "  list-regions              print available regions (slug, name)" >&2
   echo "  list-sizes                print available sizes (slug, vcpus, memory, price)" >&2

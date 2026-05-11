@@ -27,10 +27,25 @@ dependency beyond `curl` and `python3`.
 
 **Token stored in system keychain, not env var:** AI agents can't modify their
 own environment mid-session, so `export DIGITALOCEAN_TOKEN=...` doesn't work.
-Instead, `do.sh store-token <token>` writes once to the best available store —
-macOS Keychain, Linux secret-tool, or `~/.config/outline-deploy-do/token` — and
-all subsequent script calls retrieve it via `get_token()` in `lib.sh`. The env
-var is still checked first so CI and explicit overrides continue to work.
+Instead, `do.sh store-token` writes once to the best available store — macOS
+Keychain, Linux secret-tool, or `~/.config/outline-deploy-do/token` — and all
+subsequent script calls retrieve it via `get_token()` in `lib.sh`. The env var
+is still checked first so CI and explicit overrides continue to work.
+
+`store-token` intentionally does not accept the token as an argument. It reads
+from stdin when piped, or from a hidden `/dev/tty` prompt when run
+interactively. This keeps the token out of agent chat, shell history, and the
+`do.sh` process arguments. On macOS, interactive storage delegates the hidden
+prompt to `security add-generic-password -w` instead of passing the token as the
+`-w` argument value. Non-interactive stdin storage is refused on macOS Keychain
+because the safe Keychain CLI path is the native prompt; stdin remains available
+for Linux secret-tool and the explicit config-file fallback.
+
+When the token is stored in macOS Keychain or Linux secret-tool, `do.sh` and
+`deploy.sh` must run outside the Codex sandbox because those host credential
+stores are not available inside the sandbox. The skill should request narrow
+sandbox escalation for the specific helper command instead of broad shell or
+Keychain access.
 
 The keychain service name is `outline-deploy-do` (matching the skill name) to
 avoid collisions with other tools that may store their own DigitalOcean tokens
@@ -78,6 +93,15 @@ is stable.
 and store the Droplet's host key into `~/.ssh/known_hosts` before any SSH
 command runs. This eliminates the MITM window that `StrictHostKeyChecking=no`
 would leave open.
+
+**Local SSH key-path discovery:** The interview phase does not ask for the
+private-key path immediately after a DigitalOcean SSH key is selected. It first
+enumerates local `~/.ssh/*.pub` files that have corresponding private-key files,
+computes both MD5 and SHA256 fingerprints with `ssh-keygen`, and compares them
+to the selected DigitalOcean fingerprint after normalizing prefixes and case.
+An exact single match is accepted automatically. If there are multiple matches
+or no matches, the skill shows a selector of candidate private-key paths with an
+explicit free-entry option.
 
 **DigitalOcean tag strategy:** Outline Manager discovers servers by looking for
 Droplets with the `shadowbox` tag. This tag is applied at Droplet creation time

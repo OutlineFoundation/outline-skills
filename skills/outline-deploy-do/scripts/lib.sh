@@ -38,17 +38,30 @@ get_token() {
     return 0
   fi
 
-  echo "DigitalOcean token not found. Run: do.sh store-token <token>" >&2
+  echo "DigitalOcean token not found. Run: do.sh store-token" >&2
   return 1
 }
 
-# Store the token in the best available keystore on this system.
+# Store the token in macOS Keychain using security's own hidden prompt.
+store_token_interactive() {
+  if command -v security &>/dev/null; then
+    security add-generic-password -U \
+      -s "${KEYCHAIN_SERVICE}" -a "${USER}" -w
+    echo "Token stored in macOS Keychain (service: ${KEYCHAIN_SERVICE})"
+    return 0
+  fi
+
+  echo "No interactive system keystore is available." >&2
+  return 1
+}
+
+# Store the token in the best available non-macOS keystore, or config fallback.
 store_token() {
   local token=$1
   if command -v security &>/dev/null; then
-    security add-generic-password -U \
-      -s "${KEYCHAIN_SERVICE}" -a "${USER}" -w "${token}"
-    echo "Token stored in macOS Keychain (service: ${KEYCHAIN_SERVICE})"
+    echo "Refusing to pass a token non-interactively to macOS Keychain." >&2
+    echo "Run: do.sh store-token" >&2
+    return 1
   elif command -v secret-tool &>/dev/null; then
     printf '%s' "${token}" | secret-tool store \
       --label="DigitalOcean Token (${KEYCHAIN_SERVICE})" \
