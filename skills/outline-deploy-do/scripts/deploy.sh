@@ -162,6 +162,7 @@ json.dump({
   [[ -f "${STATE}" ]] || echo '{}' > "${STATE}"
 
   log "=== Outline Deployment: ${NAME} ==="
+  log "Project: https://cloud.digitalocean.com/projects/${PROJECT_ID}"
   log "Spec saved"
 }
 
@@ -189,7 +190,7 @@ print(json.dumps({
   DROPLET_ID=$(api_post "https://api.digitalocean.com/v2/droplets" -d "${payload}" \
     | python3 -c "import sys, json; print(json.load(sys.stdin)['droplet']['id'])")
   state_set droplet_id "${DROPLET_ID}"
-  log "Droplet created (ID: ${DROPLET_ID})"
+  log "Droplet created (ID: ${DROPLET_ID}) — https://cloud.digitalocean.com/droplets/${DROPLET_ID}"
 }
 
 step3_wait_for_ip() {
