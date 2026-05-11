@@ -17,4 +17,5 @@ For every skill created, add a DESIGN.md file explaining its design. Before comm
 This repository uses AGENTS.md, not CLAUDE.md.
 
 Never `git commit` or `push` without the user explicit consent.
+When committing work co-created with AI, include a GitHub-recognized `Co-authored-by: Name <email>` trailer for the AI collaborator to give visibility to AI-aided code on GitHub.
 Never commit to `main`. Work on a branch and send a PR.
