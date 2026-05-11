@@ -79,7 +79,7 @@ for an unlisted slug.
 ### 2. Droplet Size
 
 ```bash
-scripts/do.sh list-sizes
+scripts/do.sh list-sizes <region>
 ```
 
 Build an `AskUserQuestion` with at least these options (prices from command output):

@@ -17,7 +17,10 @@ interactive checkpoints.
 
 - `do.sh` — read-only API queries for the interview phase (list regions, sizes,
   SSH keys, projects). Called once per question to populate `AskUserQuestion`
-  options.
+  options. All list endpoints use `per_page=200` to avoid silently truncating
+  accounts with more than 20 items. `list-sizes` accepts an optional `<region>`
+  argument and filters by `size["regions"]`, so only sizes available in the
+  chosen region are shown.
 - `deploy.sh` — the full deployment, called once after confirmation with all
   interview answers as arguments. Runs all steps and handles recovery.
 

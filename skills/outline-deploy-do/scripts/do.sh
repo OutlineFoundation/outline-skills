@@ -67,7 +67,7 @@ cmd_account_info() {
 }
 
 cmd_list_regions() {
-  api_get "https://api.digitalocean.com/v2/regions" \
+  api_get "https://api.digitalocean.com/v2/regions?per_page=200" \
     | python3 -c "
 import sys, json
 for r in json.load(sys.stdin)['regions']:
@@ -77,17 +77,19 @@ for r in json.load(sys.stdin)['regions']:
 }
 
 cmd_list_sizes() {
-  api_get "https://api.digitalocean.com/v2/sizes" \
+  local region=${1:-}
+  api_get "https://api.digitalocean.com/v2/sizes?per_page=200" \
     | python3 -c "
 import sys, json
+region = sys.argv[1]
 for s in json.load(sys.stdin)['sizes']:
-    if s['available']:
+    if s['available'] and (not region or region in s['regions']):
         print(s['slug'] + '\t' + str(s['vcpus']) + '\t' + str(s['memory']) + '\t' + str(s['price_monthly']))
-"
+" "${region}"
 }
 
 cmd_list_keys() {
-  api_get "https://api.digitalocean.com/v2/account/keys" \
+  api_get "https://api.digitalocean.com/v2/account/keys?per_page=200" \
     | python3 -c "
 import sys, json
 for k in json.load(sys.stdin)['ssh_keys']:
@@ -107,7 +109,7 @@ cmd_import_key() {
 }
 
 cmd_list_projects() {
-  api_get "https://api.digitalocean.com/v2/projects" \
+  api_get "https://api.digitalocean.com/v2/projects?per_page=200" \
     | python3 -c "
 import sys, json
 for p in json.load(sys.stdin)['projects']:
@@ -130,7 +132,7 @@ usage() {
   echo "  store-token               read token from stdin or hidden prompt and save it" >&2
   echo "  account-info              verify auth, print account email" >&2
   echo "  list-regions              print available regions (slug, name)" >&2
-  echo "  list-sizes                print available sizes (slug, vcpus, memory, price)" >&2
+  echo "  list-sizes [<region>]     print available sizes for region (slug, vcpus, memory, price)" >&2
   echo "  list-keys                 print SSH keys (name, fingerprint)" >&2
   echo "  import-key <name> <file>  import public key, print fingerprint" >&2
   echo "  list-projects             print projects (id, name)" >&2
