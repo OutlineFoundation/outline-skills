@@ -98,10 +98,11 @@ tag_apply() {
   fi
   tag="kv:${key}:${hex}"
   tag_enc=$(url_encode "${tag}")
+  # Suppress set -e aborts on tag creation and assignment if tags already exist or API hiccups occur
   api_post "https://api.digitalocean.com/v2/tags" \
-    -d "{\"name\":\"${tag}\"}" > /dev/null
+    -d "{\"name\":\"${tag}\"}" > /dev/null || true
   api_post "https://api.digitalocean.com/v2/tags/${tag_enc}/resources" \
-    -d "{\"resources\":[{\"resource_id\":\"${droplet_id}\",\"resource_type\":\"droplet\"}]}" > /dev/null
+    -d "{\"resources\":[{\"resource_id\":\"${droplet_id}\",\"resource_type\":\"droplet\"}]}" > /dev/null || true
 }
 
 # ---------------------------------------------------------------------------
@@ -200,13 +201,17 @@ step3_wait_for_ip() {
   log "Waiting for IP (up to 2 minutes)..."
   local i
   for i in $(seq 1 24); do
-    DROPLET_IP=$(api_get "https://api.digitalocean.com/v2/droplets/${DROPLET_ID}" \
+    # Catch momentary API/network failures during polling so set -e does not abort the deployment
+    DROPLET_IP=$(api_get "https://api.digitalocean.com/v2/droplets/${DROPLET_ID}" 2>/dev/null \
       | python3 -c "
 import sys, json
-nets = json.load(sys.stdin)['droplet']['networks']['v4']
-pub = [n for n in nets if n['type'] == 'public']
-print(pub[0]['ip_address'] if pub else '')
-")
+try:
+    nets = json.load(sys.stdin)['droplet']['networks']['v4']
+    pub = [n for n in nets if n['type'] == 'public']
+    print(pub[0]['ip_address'] if pub else '')
+except Exception:
+    print('')
+" || true)
     [[ -n "${DROPLET_IP}" ]] && break
     sleep 5
   done
@@ -223,7 +228,8 @@ step4_ssh_keyscan() {
   log "Fetching host key (up to 2 minutes)..."
   local i result
   for i in $(seq 1 12); do
-    result=$(ssh-keyscan -H "${DROPLET_IP}" 2>/dev/null)
+    # Explicitly catch non-zero exit status from ssh-keyscan during early boot under set -e
+    result=$(ssh-keyscan -H "${DROPLET_IP}" 2>/dev/null || true)
     if [[ -n "${result}" ]]; then
       echo "${result}" >> ~/.ssh/known_hosts
       break

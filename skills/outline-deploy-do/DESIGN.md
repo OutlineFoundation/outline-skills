@@ -8,6 +8,8 @@ and management credential storage.
 
 ## Key Decisions
 
+**Robust polling and idempotence under `set -euo pipefail`:** All shell scripts execute with strict error handling enabled (`set -e`). To ensure early Droplet boot delays or transient API glitches do not cause unwanted script aborts when executed by an agent, all polling loops (`ssh-keyscan` and IP assignment) and non-idempotent operations (tagging and SSH key import) explicitly catch failures (`|| true` or try/except blocks) and execute graceful fallback paths.
+
 **Linear interview → execute:** All config gathered upfront, one confirmation,
 then uninterrupted execution. The local state directory provides recovery without
 interactive checkpoints.
