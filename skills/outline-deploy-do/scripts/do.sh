@@ -101,11 +101,26 @@ cmd_import_key() {
   # args: <name> <pubkey-file>
   # prints: fingerprint
   [[ $# -ge 2 ]] || { echo "Usage: do.sh import-key <name> <pubkey-file>" >&2; exit 1; }
-  local name=$1 pub
+  local name=$1 pub res
   pub=$(cat "$2")
-  api_post "https://api.digitalocean.com/v2/account/keys" \
-    -d "$(python3 -c "import json, sys; print(json.dumps({'name': sys.argv[1], 'public_key': sys.argv[2]}))" "${name}" "${pub}")" \
-    | python3 -c "import sys, json; print(json.load(sys.stdin)['ssh_key']['fingerprint'])"
+  # Attempt to import the key. Silently catch HTTP 422/400 errors if the key name or public key already exists.
+  res=$(api_post "https://api.digitalocean.com/v2/account/keys" \
+    -d "$(python3 -c "import json, sys; print(json.dumps({'name': sys.argv[1], 'public_key': sys.argv[2]}))" "${name}" "${pub}")" 2>/dev/null || true)
+  if [[ -n "${res}" ]]; then
+    echo "${res}" | python3 -c "import sys, json; print(json.load(sys.stdin)['ssh_key']['fingerprint'])"
+  else
+    # If import failed (already exists), query existing keys and return the matching fingerprint.
+    api_get "https://api.digitalocean.com/v2/account/keys?per_page=200" \
+      | python3 -c "
+import sys, json
+fp = ''
+for x in json.load(sys.stdin)['ssh_keys']:
+    if x['name'] == sys.argv[1] or x['public_key'] == sys.argv[2] or (len(x['public_key'].split()) > 1 and len(sys.argv[2].split()) > 1 and x['public_key'].split()[1] == sys.argv[2].split()[1]):
+        fp = x['fingerprint']
+        break
+print(fp)
+" "${name}" "${pub}"
+  fi
 }
 
 cmd_list_projects() {
