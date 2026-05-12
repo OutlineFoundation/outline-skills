@@ -1,0 +1,38 @@
+{
+  "name": "outline-skills",
+  "version": "0.1.0",
+  "description": "AI skills for deploying and managing Outline servers.",
+  "author": {
+    "name": "Outline Foundation",
+    "url": "https://github.com/OutlineFoundation"
+  },
+  "homepage": "https://github.com/OutlineFoundation/outline-skills",
+  "repository": "https://github.com/OutlineFoundation/outline-skills",
+  "keywords": [
+    "outline",
+    "vpn",
+    "digitalocean",
+    "deployment",
+    "skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Outline Skills",
+    "shortDescription": "Deploy and manage Outline servers",
+    "longDescription": "Outline Skills gives Codex guided workflows for deploying and managing Outline servers, starting with a DigitalOcean deployment skill that handles provider setup, provisioning, installation, tagging, and local recovery state.",
+    "developerName": "Outline Foundation",
+    "category": "Engineering",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://www.getoutline.com/",
+    "defaultPrompt": [
+      "Deploy an Outline VPN server on DigitalOcean",
+      "Set up a new Outline proxy server",
+      "Provision Outline on a DigitalOcean Droplet"
+    ],
+    "brandColor": "#0055FF",
+    "screenshots": []
+  }
+}

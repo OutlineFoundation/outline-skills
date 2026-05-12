@@ -1,0 +1,7 @@
+# Ignore all dot files/directories
+.*
+
+# Exceptions
+!.gitignore
+!.codex-plugin/
+!.claude-plugin/
