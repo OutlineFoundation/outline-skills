@@ -90,11 +90,7 @@ for s in json.load(sys.stdin)['sizes']:
 
 cmd_list_keys() {
   api_get "https://api.digitalocean.com/v2/account/keys?per_page=200" \
-    | python3 -c "
-import sys, json
-for k in json.load(sys.stdin)['ssh_keys']:
-    print(k['name'] + '\t' + k['fingerprint'])
-"
+    | python3 "$(dirname "${BASH_SOURCE[0]}")/list_keys.py"
 }
 
 cmd_import_key() {
@@ -148,7 +144,7 @@ usage() {
   echo "  account-info              verify auth, print account email" >&2
   echo "  list-regions              print available regions (slug, name)" >&2
   echo "  list-sizes [<region>]     print available sizes for region (slug, vcpus, memory, price)" >&2
-  echo "  list-keys                 print SSH keys (name, fingerprint)" >&2
+  echo "  list-keys                 print local SSH keys (pub, fingerprint, do_name)" >&2
   echo "  import-key <name> <file>  import public key, print fingerprint" >&2
   echo "  list-projects             print projects (id, name)" >&2
   echo "  create-project <name>     create project, print id and name" >&2

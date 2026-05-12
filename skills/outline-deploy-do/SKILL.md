@@ -108,43 +108,33 @@ Ask with `AskUserQuestion`:
 scripts/do.sh list-keys
 ```
 
-If keys exist, build an `AskUserQuestion` with one option per key, labelled
-`<name> (<fingerprint>)`. Include "Other" to enter a fingerprint manually, and
-an option to generate a new key:
+The command outputs a list of local SSH public keys found in `~/.ssh` in tab-separated format: `<public-key-path> \t <fingerprint> \t <do-name>`.
+
+Build an `AskUserQuestion` to let the user select an SSH key. For each local key:
+- If `<do-name>` is present, label the option: `<public-key-path> — <do-name> (<fingerprint>)`
+- If `<do-name>` is empty, label the option: `<public-key-path> — Not on DigitalOcean (<fingerprint>)`
+
+Also include an option to "Generate a new SSH key" and "Other" (to enter a private key path and fingerprint manually).
+
+Recommend the most appropriate existing key if available (e.g. an existing `outline` key or standard `id_ed25519`).
+
+Handle the selection as follows:
+- **Existing local key already on DigitalOcean** (`<do-name>` is present): Strip `.pub` from `<public-key-path>` and record it as `<key-path>`. Record `<fingerprint>`.
+- **Existing local key not on DigitalOcean** (`<do-name>` is empty): Ask the user for a name to identify this key on DigitalOcean (defaulting to `outline-key`). Then import it:
+
+```bash
+scripts/do.sh import-key <name> <public-key-path>
+```
+
+Strip `.pub` from `<public-key-path>` and record it as `<key-path>`. Record the `<fingerprint>` returned by `import-key`.
+- **Generate a new SSH key**: Ask for a name (defaulting to `outline-key`). Then generate and import:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/outline_do -N ""
 scripts/do.sh import-key outline-key ~/.ssh/outline_do.pub
 ```
 
-Record the selected key's fingerprint.
-
-Before asking for the private-key path, list local SSH private-key candidates
-that have matching `.pub` files:
-
-```bash
-if [[ -d "$HOME/.ssh" ]]; then
-  find "$HOME/.ssh" -maxdepth 1 -type f -name '*.pub' -print | while IFS= read -r pub; do
-    private_key=${pub%.pub}
-    [[ -f "${private_key}" ]] || continue
-    md5=$(ssh-keygen -E md5 -lf "${pub}" 2>/dev/null | awk '{print tolower($2)}' | sed 's/^md5://')
-    sha256=$(ssh-keygen -lf "${pub}" 2>/dev/null | awk '{print $2}' | sed 's/^SHA256://')
-    printf '%s\t%s\t%s\n' "${private_key}" "${md5}" "${sha256}"
-  done
-fi
-```
-
-Compare the selected DigitalOcean fingerprint against both fingerprint columns.
-Normalize by lowercasing and stripping any leading `MD5:` or `SHA256:` prefix.
-
-- If exactly one local key matches, record that private-key path as `<key-path>`
-  without asking.
-- If multiple local keys match, ask with `AskUserQuestion`, listing the matching
-  private-key paths first and "Other" for free entry.
-- If no local key matches, ask with `AskUserQuestion`, listing all discovered
-  private-key paths, if any, plus "Other" for free entry.
-
-For the new-key generation branch above, `<key-path>` is `~/.ssh/outline_do`.
+Record `~/.ssh/outline_do` as `<key-path>` and the `<fingerprint>` returned by `import-key`.
 
 ### 5. DigitalOcean Project
 

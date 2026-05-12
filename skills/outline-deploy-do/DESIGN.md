@@ -99,14 +99,7 @@ and store the Droplet's host key into `~/.ssh/known_hosts` before any SSH
 command runs. This eliminates the MITM window that `StrictHostKeyChecking=no`
 would leave open.
 
-**Local SSH key-path discovery:** The interview phase does not ask for the
-private-key path immediately after a DigitalOcean SSH key is selected. It first
-enumerates local `~/.ssh/*.pub` files that have corresponding private-key files,
-computes both MD5 and SHA256 fingerprints with `ssh-keygen`, and compares them
-to the selected DigitalOcean fingerprint after normalizing prefixes and case.
-An exact single match is accepted automatically. If there are multiple matches
-or no matches, the skill shows a selector of candidate private-key paths with an
-explicit free-entry option.
+**Local SSH key discovery and selection:** `do.sh list-keys` enumerates local `~/.ssh/*.pub` files with matching private keys and checks their presence on DigitalOcean by matching the public key body against the DO API account keys. This unifies local key discovery and remote key verification into a single command. In the interview phase, the user simply selects a local key. If the key is already on DigitalOcean, it is used directly; if not, it is imported on the fly. An option to generate a new key is also provided.
 
 **DigitalOcean tag strategy:** Outline Manager discovers servers by looking for
 Droplets with the `shadowbox` tag. This tag is applied at Droplet creation time
