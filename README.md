@@ -1,4 +1,7 @@
-# Outline Skills
+# Outline Skills (Experimental)
+
+> [!WARNING]
+> This repository is experimental. Use at your own risk. Please provide feedback in the [Discussions](https://github.com/OutlineFoundation/outline-skills/discussions) tab.
 
 AI skills that enable people to use [Outline](https://www.getoutline.com/), including deploying and managing Outline server, using their AI agents.
 
