@@ -1,0 +1,18 @@
+{
+  "name": "outline-skills",
+  "version": "0.1.0",
+  "description": "AI skills for deploying and managing Outline servers.",
+  "author": {
+    "name": "Outline Foundation",
+    "url": "https://github.com/OutlineFoundation"
+  },
+  "homepage": "https://github.com/OutlineFoundation/outline-skills",
+  "repository": "https://github.com/OutlineFoundation/outline-skills",
+  "keywords": [
+    "outline",
+    "vpn",
+    "digitalocean",
+    "deployment",
+    "skills"
+  ]
+}

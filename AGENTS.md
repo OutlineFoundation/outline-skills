@@ -8,7 +8,7 @@ This repository has AI skills that enable people to use Outline, including deplo
 
 ## Extension & Plugin Packaging
 
-This repository is packaged as a Codex plugin via [.codex-plugin/plugin.json](.codex-plugin/plugin.json) and as a Gemini CLI extension via [gemini-extension.json](gemini-extension.json). Keep both manifests synchronized and up to date when skills are added, removed, renamed, or when plugin-level metadata, capabilities, default prompts, or exposed skill behavior changes.
+This repository is packaged as a Codex plugin via [.codex-plugin/plugin.json](.codex-plugin/plugin.json), a Gemini CLI extension via [gemini-extension.json](gemini-extension.json), and a Claude Code plugin via [.claude-plugin/plugin.json](.claude-plugin/plugin.json). Keep all manifests synchronized and up to date when skills are added, removed, renamed, or when plugin-level metadata, capabilities, default prompts, or exposed skill behavior changes.
 
 ## Conventions
 
