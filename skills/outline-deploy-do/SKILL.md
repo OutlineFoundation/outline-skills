@@ -174,7 +174,7 @@ Deployment Summary
 ==================
 Region:        <region>
 Size:          <size>
-Image:         ubuntu-22-04-x64
+Image:         docker-22-04
 Droplet name:  <droplet-name>
 SSH key:       <key-name> (<fingerprint>)
 DO Project:    <project-name> (<project-id>)

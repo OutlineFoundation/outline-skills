@@ -87,6 +87,8 @@ before any remote operations. Contains:
 `do_install_server.sh`). The DO-specific script handles tagging internally and
 requires the DO token on the server — both avoided here.
 
+**Base image selection (`docker-22-04`):** The skill provisions Droplets using DigitalOcean's pre-configured `docker-22-04` image instead of a bare Ubuntu base. This ensures Docker is pre-installed, which significantly speeds up the installation process and prevents the upstream Outline installer script from pausing to prompt `Would you like to install Docker? [Y/n]` during unattended automated deployments.
+
 **Installer fetched from `master`:** The installer URL points to the `master`
 branch rather than a pinned tag or commit SHA. This ensures deployments always
 use the latest installer, which typically includes bug fixes. The trade-off is

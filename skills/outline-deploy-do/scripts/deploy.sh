@@ -23,7 +23,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # Globals set by parse_args and setup_paths; shared across step functions.
 NAME=; REGION=; SIZE=; SSH_FINGERPRINT=; SSH_KEY_PATH=; PROJECT_ID=; STATE_DIR=
 SPEC=; STATE=; LOG=; MGMT=
-IMAGE="ubuntu-22-04-x64"
+IMAGE="docker-22-04"
 
 # Runtime state populated by step functions and persisted to state.json.
 DROPLET_ID=; DROPLET_IP=; API_URL=; CERT=
