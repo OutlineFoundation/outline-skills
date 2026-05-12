@@ -1,6 +1,6 @@
 ---
 name: outline-deploy-do
-description: Deploy an Outline VPN server to DigitalOcean. Use when the user asks to deploy, set up, install, or provision an Outline VPN or Outline proxy server on DigitalOcean. Guides through a structured interview (API token, region, droplet size, name, SSH key, project, state directory), shows a confirmation summary, then executes the full deployment via scripts/deploy.sh. Creates a local state directory with spec.json, state.json, a deployment.md log, and management.json with the Outline Manager API URL and certificate.
+description: Deploy an Outline VPN server to DigitalOcean. Use when the user asks to deploy, set up, install, or provision an Outline VPN or Outline proxy server on DigitalOcean. Guides through a structured interview (API token, region, droplet size, name, SSH key, project, state directory), shows a confirmation summary, then executes the full deployment via scripts/deploy.py. Creates a local state directory with spec.json, state.json, a deployment.md log, and management.json with the Outline Manager API URL and certificate.
 ---
 
 # Deploy Outline VPN to DigitalOcean
@@ -10,8 +10,8 @@ local state directory for tracking and recovery.
 
 ## Available scripts
 
-- **`scripts/do.sh`** — DigitalOcean API helper.
-- **`scripts/deploy.sh`** — Runs the full Outline deployment.
+- **`scripts/do.py`** — DigitalOcean API helper.
+- **`scripts/deploy.py`** — Runs the full Outline deployment.
 
 ## Prerequisites
 
@@ -24,11 +24,11 @@ curl --version && python3 --version && ssh -V && ssh-keyscan 2>&1 | head -1
 Check that a DigitalOcean token is stored and valid:
 
 ```bash
-scripts/do.sh account-info
+scripts/do.py account-info
 ```
 
 When the token is stored in macOS Keychain or Linux secret-tool, run
-`scripts/do.sh` outside the Codex sandbox with a narrow approval for this
+`scripts/do.py` outside the Codex sandbox with a narrow approval for this
 helper. These commands need host credential access; do not request broad shell
 or Keychain access.
 
@@ -37,7 +37,7 @@ Do not ask the user to paste the token into chat and do not pass it as a command
 argument. The command reads from stdin or a hidden terminal prompt:
 
 ```bash
-scripts/do.sh store-token
+scripts/do.py store-token
 ```
 
 `store-token` saves to the macOS Keychain, Linux secret-tool (GNOME Keyring),
@@ -52,7 +52,7 @@ Tokens are generated at: https://cloud.digitalocean.com/account/api/tokens
 
 ## Interview Phase
 
-Run `scripts/do.sh` commands outside the sandbox when using a Keychain-backed
+Run `scripts/do.py` commands outside the sandbox when using a Keychain-backed
 token.
 
 Ask questions **one at a time** in the order below. Use `AskUserQuestion` with
@@ -63,7 +63,7 @@ confirmation summary. Do not begin execution until the user confirms.
 ### 1. Region
 
 ```bash
-scripts/do.sh list-regions
+scripts/do.py list-regions
 ```
 
 Build an `AskUserQuestion` asking which region to deploy to. Frame the question
@@ -86,7 +86,7 @@ the nearest available region from the `list-regions` output.
 ### 2. Droplet Size
 
 ```bash
-scripts/do.sh list-sizes <region>
+scripts/do.py list-sizes <region>
 ```
 
 Build an `AskUserQuestion` with at least these options (prices from command output):
@@ -105,7 +105,7 @@ Ask with `AskUserQuestion`:
 ### 4. SSH Key
 
 ```bash
-scripts/do.sh list-keys
+scripts/do.py list-keys
 ```
 
 The command outputs a list of local SSH public keys found in `~/.ssh` in tab-separated format: `<public-key-path> \t <fingerprint> \t <do-name>`.
@@ -123,7 +123,7 @@ Handle the selection as follows:
 - **Existing local key not on DigitalOcean** (`<do-name>` is empty): Ask the user for a name to identify this key on DigitalOcean (defaulting to `outline-key`). Then import it:
 
 ```bash
-scripts/do.sh import-key <name> <public-key-path>
+scripts/do.py import-key <name> <public-key-path>
 ```
 
 Strip `.pub` from `<public-key-path>` and record it as `<key-path>`. Record the `<fingerprint>` returned by `import-key`.
@@ -131,7 +131,7 @@ Strip `.pub` from `<public-key-path>` and record it as `<key-path>`. Record the 
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/outline_do -N ""
-scripts/do.sh import-key outline-key ~/.ssh/outline_do.pub
+scripts/do.py import-key outline-key ~/.ssh/outline_do.pub
 ```
 
 Record `~/.ssh/outline_do` as `<key-path>` and the `<fingerprint>` returned by `import-key`.
@@ -139,7 +139,7 @@ Record `~/.ssh/outline_do` as `<key-path>` and the `<fingerprint>` returned by `
 ### 5. DigitalOcean Project
 
 ```bash
-scripts/do.sh list-projects
+scripts/do.py list-projects
 ```
 
 Build an `AskUserQuestion` with one option per existing project, labelled
@@ -147,7 +147,7 @@ Build an `AskUserQuestion` with one option per existing project, labelled
 custom project name. If "Create new" is selected:
 
 ```bash
-scripts/do.sh create-project Outline
+scripts/do.py create-project Outline
 ```
 
 Record the project name and project ID from the output.
@@ -189,12 +189,12 @@ Wait for explicit confirmation. Any answer other than `yes` cancels.
 
 ## Execution Phase
 
-Run `scripts/deploy.sh` outside the sandbox when using a Keychain-backed token.
+Run `scripts/deploy.py` outside the sandbox when using a Keychain-backed token.
 
 Run the deployment script with all interview answers:
 
 ```bash
-scripts/deploy.sh \
+scripts/deploy.py \
   --name        <droplet-name> \
   --region      <region> \
   --size        <size> \

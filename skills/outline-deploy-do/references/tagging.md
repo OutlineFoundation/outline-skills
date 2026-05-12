@@ -12,12 +12,12 @@ DigitalOcean tag names are limited to 255 characters. A typical `kv:apiUrl` tag
 
 ## Hex Encoding
 
-```bash
-# Encode a value to hex using python3
-python3 -c "import sys; sys.stdout.write(sys.argv[1].encode('utf-8').hex())" "your-value"
+```python
+# Encode a value to hex in Python
+hex_val = "your-value".encode("utf-8").hex()
 
 # Example: encode "true"
-python3 -c "import sys; sys.stdout.write(sys.argv[1].encode('utf-8').hex())" "true"
+hex_val = "true".encode("utf-8").hex()
 # Output: 74727565
 ```
 
@@ -32,31 +32,50 @@ python3 -c "import sys; sys.stdout.write(sys.argv[1].encode('utf-8').hex())" "tr
 
 Note: `certSha256` is already a hex string — do NOT re-encode it. Use directly as the tag value.
 
-## Applying Tags with curl
+## Applying Tags with Python urllib
 
 Tag names containing colons must be percent-encoded in the URL path
-(`kv:key:value` → `kv%3Akey%3Avalue`). Use python3 for the encoding.
+(`kv:key:value` → `kv%3Akey%3Avalue`).
 
-```bash
-# Encode the tag name for use in the URL path
-TAG="kv:<key>:<hex-value>"
-TAG_ENC=$(python3 -c "import urllib.parse, sys; sys.stdout.write(urllib.parse.quote(sys.argv[1], safe=''))" "${TAG}")
+```python
+import json
+import urllib.parse
+import urllib.request
+
+tag = f"kv:<key>:<hex-value>"
+tag_enc = urllib.parse.quote(tag, safe="")
+
+token = "your_api_token"
+headers = {
+    "Authorization": f"Bearer {token}",
+    "Content-Type": "application/json",
+}
 
 # Step 1: create the tag in DO
-curl -sf -X POST "https://api.digitalocean.com/v2/tags" \
-  -H "Authorization: Bearer ${DIGITALOCEAN_TOKEN}" \
-  -H "Content-Type: application/json" \
-  -d "{\"name\":\"${TAG}\"}"
+req1 = urllib.request.Request(
+    "https://api.digitalocean.com/v2/tags",
+    data=json.dumps({"name": tag}).encode("utf-8"),
+    headers=headers,
+)
+urllib.request.urlopen(req1)
 
 # Step 2: apply the tag to the droplet
-curl -sf -X POST "https://api.digitalocean.com/v2/tags/${TAG_ENC}/resources" \
-  -H "Authorization: Bearer ${DIGITALOCEAN_TOKEN}" \
-  -H "Content-Type: application/json" \
-  -d "{\"resources\":[{\"resource_id\":\"${DROPLET_ID}\",\"resource_type\":\"droplet\"}]}"
+req2 = urllib.request.Request(
+    f"https://api.digitalocean.com/v2/tags/{tag_enc}/resources",
+    data=json.dumps(
+        {
+            "resources": [
+                {"resource_id": "droplet_id", "resource_type": "droplet"}
+            ]
+        }
+    ).encode("utf-8"),
+    headers=headers,
+)
+urllib.request.urlopen(req2)
 ```
 
-Note: `deploy.sh` handles all tagging automatically via its `tag_apply`
-function. These commands are documented here for reference and manual recovery.
+Note: `deploy.py` handles all tagging automatically via its `tag_apply`
+function. These code snippets are documented here for reference and manual recovery.
 
 ## Parsing Installer Output
 
@@ -71,10 +90,15 @@ brackets) into Step 2 of the Outline Manager interface:
 {"apiUrl":"https://1.2.3.4:12345/AbCdEfGhIjK","certSha256":"abc123..."}
 ```
 
-Parse `apiUrl` and `certSha256`:
+Parse `apiUrl` and `certSha256` in Python:
 
-```bash
-JSON=$(echo "${INSTALLER_OUTPUT}" | grep -o '{"apiUrl":"[^"]*","certSha256":"[^"]*"}')
-API_URL=$(echo "${JSON}" | python3 -c "import sys, json; print(json.load(sys.stdin)['apiUrl'])")
-CERT=$(echo "${JSON}"    | python3 -c "import sys, json; print(json.load(sys.stdin)['certSha256'])")
+```python
+import json
+import re
+
+match = re.search(r'{"apiUrl":"[^"]*","certSha256":"[^"]*"}', installer_output)
+if match:
+    data = json.loads(match.group(0))
+    api_url = data["apiUrl"]
+    cert_sha256 = data["certSha256"]
 ```

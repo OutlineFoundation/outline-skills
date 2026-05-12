@@ -1,6 +1,10 @@
 # Ignore all dot files/directories
 .*
 
+# Python cache
+__pycache__/
+*.pyc
+
 # Exceptions
 !.gitignore
 !.codex-plugin/
